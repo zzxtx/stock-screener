@@ -7,8 +7,9 @@ import org.junit.Test
 
 /**
  * 两端算法一致性测试：
- * fixture.json 由 PC 端 pc/screen.py 对真实新浪 K 线（18 只股票，含 4 只创业板 × 3 个基准日
- * = 54 个用例）的 evaluate() 输出生成；这里用同一份 K 线跑 Kotlin 的 evaluateBars()，逐字段比对。
+ * fixture.json 由 tools/gen_fixture.py 调用 PC 端 pc/screen.py 的 evaluate() 生成：
+ * 24 只真实股票（含 6 只创业板）× 3 个基准日（12-04 / 12-14 / 12-15）= 72 个用例；
+ * 这里用同一份 K 线跑 Kotlin 的 evaluateBars()，逐字段比对。
  *
  * 运行：gradlew testDebugUnitTest
  */
@@ -24,7 +25,7 @@ class StockScreenParityTest {
     @Test
     fun matchesPcReference() {
         val arr = loadFixture()
-        assertEquals("fixture case count", 54, arr.length())
+        assertEquals("fixture case count", 72, arr.length())
 
         var checked = 0
         for (i in 0 until arr.length()) {
@@ -89,11 +90,11 @@ class StockScreenParityTest {
             num("scrP5", "scr_p5", row.scrP5)
             num("scrP95", "scr_p95", row.scrP95)
 
-            // 命中用例必须两端一致：600149@12-15、000430@12-14
+            // 命中用例必须两端一致：新口径下 6 例（主板 + 创业板，含 12-04 两只 20% 涨停创业板）
             if (exp.getInt("score") == 5) {
                 checked++
             }
         }
-        assertEquals("hit cases in fixture", 2, checked)
+        assertEquals("hit cases in fixture", 6, checked)
     }
 }

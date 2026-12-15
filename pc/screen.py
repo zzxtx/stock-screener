@@ -9,8 +9,8 @@
   1. 股价：3 元 < 收盘价 < 20 元（按基准日收盘价）
   2. 涨停：前日（T-2）首板涨停 —— 主板涨幅 ≥ 9.8% / 创业板 ≥ 19.8%，
      T-3 不是涨停（首板），且非一字板（T-2 盘中打开过）
-  3. 大阳：昨日（T-1）放量大阳线 —— 阳线（收 > 开）、非涨停、成交量 ≥ 涨停日的 1.5 倍
-     （不限制涨幅）
+  3. 大阳：昨日（T-1）放量大阳线 —— 阳线（收 > 开）、涨幅 0 < 涨幅 ≤ 5%、非涨停、
+     成交量 ≥ 涨停日的 1.5 倍
   4. 阴线：今日（T）缩量阴线 —— 阴线（收 < 开）、成交量 < 昨日
   5. 筹码：最近 3 个交易日筹码集中度逐日递减 —— 今日 < 昨日 < 前日（涨停日）
 
@@ -57,8 +57,10 @@ NOT_YIZI_BAN = True       # True=剔除一字板（T-2 不能开盘即封死、�
 YIZI_TOL_PCT = 0.2        # 最低价比收盘价低不足这个百分比 → 视为一字板
 
 # --- 条件 3：昨日（T-1）放量大阳线 ---
+BIG_YANG_MIN_PCT = 0.0    # 涨幅下限（不含）：涨幅必须 > 0，排除低开高走收跌的假阳线
+BIG_YANG_MAX_PCT = 0.05   # 涨幅上限（含）：涨幅 <= 5%
 BIG_YANG_VOL_RATIO = 1.5  # 量能下限：昨日成交量 >= 涨停日成交量 × 1.5
-BIG_YANG_NOT_LIMIT_UP = True   # 昨日不能是涨停（避免连板混入）；不限涨幅
+BIG_YANG_NOT_LIMIT_UP = True   # 昨日不能是涨停（避免连板混入；涨幅上限 5% 时已自动满足）
 
 # --- 条件 4：今日（T）缩量阴线 ---
 YIN_REQUIRE_SHRINK = True      # 要求今日成交量 < 昨日
@@ -98,7 +100,7 @@ KLINE_HEADERS = {"User-Agent": UA}
 CONDITIONS = [
     ("股价", "3 元 < 股价 < 20 元"),
     ("涨停", "前日首板涨停·非一字板"),
-    ("大阳", "昨日放量大阳线"),
+    ("大阳", "昨日放量大阳(涨幅≤5%)"),
     ("阴线", "今日缩量阴线"),
     ("筹码", "集中度连续 3 日递减"),
 ]
@@ -292,7 +294,8 @@ def check_big_yang(bars, thr=LIMIT_UP_PCT):
     """
     昨日（T-1）放量大阳线：
       · 阳线：收盘 > 开盘
-      · 非涨停：BIG_YANG_NOT_LIMIT_UP 开启时，昨日涨幅 < 该板块涨停阈值（不限制涨幅下限）
+      · 涨幅：BIG_YANG_MIN_PCT < 涨幅 <= BIG_YANG_MAX_PCT（默认 0 < 涨幅 <= 5%）
+      · 非涨停：BIG_YANG_NOT_LIMIT_UP 开启时，昨日涨幅 < 该板块涨停阈值
       · 放量：昨日成交量 >= T-2 成交量 × BIG_YANG_VOL_RATIO
     返回明细 dict（含 ok 字段），数据不足返回 None。
     """
@@ -308,6 +311,10 @@ def check_big_yang(bars, thr=LIMIT_UP_PCT):
     ok = True
     if b["close"] <= b["open"]:
         ok = False                                   # 不是阳线
+    if chg <= BIG_YANG_MIN_PCT + EPS:
+        ok = False                                   # 涨幅不为正（假阳线）
+    if chg > BIG_YANG_MAX_PCT + EPS:
+        ok = False                                   # 涨幅超过 5%
     if BIG_YANG_NOT_LIMIT_UP and chg >= thr:
         ok = False                                   # 昨日涨停，不算大阳线
     if vol_ratio + EPS < BIG_YANG_VOL_RATIO:
