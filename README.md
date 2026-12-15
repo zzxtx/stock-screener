@@ -194,12 +194,17 @@ P5 / P95 是筹码分布累计 5% 和 95% 分位对应的价格，**数值越小
 │       └── test/
 │           ├── java/.../StockScreenParityTest.kt   # 两端一致性单测
 │           └── resources/fixture.json              # PC 端基准结果（54 例）
+├── tools/
+│   └── push_with_token.py   # 绕过本机凭据选择器卡死的 git push 脚本
 ├── output/                  # 运行结果（自动创建，不进 git）
 ├── release/                 # 打包产物（不进 git）
 ├── build_pc.bat             # 一键打包 exe
 ├── build_android.bat        # 一键构建 APK
 └── .gitignore
 ```
+
+> 本地 git 仓库：分支 `v4-firstboard-bigyang-yin`（沿用 v1 `main` / v2 `v3-limitup-gap` 的分支习惯），
+> remote 与旧版相同：`https://github.com/zzxtx/stock-screener.git`。
 
 ---
 
@@ -250,9 +255,18 @@ python selftest.py
 单文件 exe 输出到桌面，文件名形如 `首板大阳缩量阴选股_20261215_205500.exe`。
 
 本机已用 Anaconda 自带的 PyInstaller 6.20 实际打包并验证：`release/首板大阳缩量阴选股_20261215_211728.exe`
-（约 10 MB），`--limit 20` 冒烟跑通。打包后 `__file__` 指向临时解包目录，
+（约 10 MB），`--limit 20` 冒烟跑通，全量跑 2026-12-15 输出与 Python 版逐字节一致。打包后 `__file__` 指向临时解包目录，
 所以 `default_out_dir()` 对 frozen 状态改用 `sys.executable` 所在目录，
 exe 的结果写到 **exe 同级的 `output/`**（不再落到临时目录）。
+
+### 推送到 GitHub
+
+```bash
+python tools/push_with_token.py v4-firstboard-bigyang-yin
+```
+
+本机 `git push` / `git credential fill` 会卡在交互式凭据选择器上，脚本直接从 GCM 取 token
+（只在内存里，不落盘、不打印），清空 credential.helper 并绕开 github 专属代理后再推。
 
 ---
 
