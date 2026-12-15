@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>首板大阳选股</title>
+<style>
+  :root { --bg:#f2f4f7; --card:#fff; --line:#e3e7ee; --main:#1f6feb; --txt:#1c2333; --sub:#6b7280; --up:#d92b2b; --down:#16a34a; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; background:var(--bg); color:var(--txt); }
+  .wrap { max-width:600px; margin:0 auto; padding:16px 14px 40px; }
+  h1 { font-size:19px; margin:4px 0 2px; }
+  .sub { color:var(--sub); font-size:12px; margin-bottom:14px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:12px; }
+  .card h2 { font-size:14px; margin:0 0 10px; display:flex; justify-content:space-between; align-items:center; }
+  .conds { margin:0; padding:0; list-style:none; }
+  .conds li { font-size:13px; color:#374151; padding:6px 0; border-bottom:1px dashed #eef1f5; display:flex; gap:8px; }
+  .conds li:last-child { border-bottom:none; }
+  .cond-k { color:var(--sub); min-width:62px; flex-shrink:0; }
+  .cond-v { flex:1; line-height:1.5; }
+  label { display:block; font-size:13px; color:var(--sub); margin-bottom:6px; }
+  input[type=date] { width:100%; font-size:16px; padding:11px 12px; border:1px solid var(--line); border-radius:10px; background:#fafbfc; color:var(--txt); }
+  .btn { display:block; width:100%; margin-top:14px; padding:13px; font-size:16px; font-weight:600; color:#fff; background:var(--main); border:none; border-radius:12px; cursor:pointer; }
+  .btn.secondary { background:#fff; color:var(--main); border:1px solid var(--main); margin-top:10px; }
+  .tip { margin-top:12px; font-size:13px; color:var(--sub); line-height:1.7; min-height:22px; }
+  .stock { border-top:1px solid #eef1f5; padding:11px 0; }
+  .stock:first-child { border-top:none; }
+  .s-head { display:flex; align-items:baseline; gap:8px; }
+  .s-code { font-size:12px; color:var(--sub); font-variant-numeric:tabular-nums; }
+  .s-name { font-size:15px; font-weight:600; }
+  .s-chg { margin-left:auto; font-size:15px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .s-chg.up { color:var(--up); }
+  .s-chg.down { color:var(--down); }
+  .s-tags { margin-top:6px; display:flex; flex-wrap:wrap; gap:6px; }
+  .tag { font-size:11px; padding:2px 7px; border-radius:6px; background:#f0f4fa; color:#41506b; }
+  .tag.limit { background:#fdecec; color:#c0392b; }
+  .tag.big { background:#fff4e5; color:#b45309; }
+  .tag.yin { background:#eaf7ee; color:#15803d; }
+  .tag.scr { background:#eef4ff; color:var(--main); }
+  .empty { color:var(--sub); font-size:13px; text-align:center; padding:16px 0; line-height:1.7; }
+  .err { color:#dc2626; }
+  .funnel { font-size:12px; color:#374151; }
+  .f-line { display:flex; align-items:center; gap:8px; padding:3px 0; }
+  .f-name { width:118px; flex-shrink:0; color:var(--sub); }
+  .f-bar { flex:1; height:7px; background:#eef1f5; border-radius:4px; overflow:hidden; }
+  .f-bar i { display:block; height:100%; background:var(--main); border-radius:4px; }
+  .f-num { width:52px; text-align:right; font-variant-numeric:tabular-nums; color:var(--sub); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>首板大阳选股</h1>
+  <div class="sub">沪深主板 + 创业板 · 首板涨停 → 放量大阳 → 缩量阴线 · 筹码逐日收敛</div>
+
+  <div class="card">
+    <h2>筛选条件</h2>
+    <ul class="conds">
+      <li><span class="cond-k">市场</span><span class="cond-v">沪深主板（沪 600/601/603/605，深 000/001/002）+ <b>创业板</b>（300/301），剔除 ST</span></li>
+      <li><span class="cond-k">股价</span><span class="cond-v">3 元 &lt; 收盘价 &lt; 20 元</span></li>
+      <li><span class="cond-k">涨停</span><span class="cond-v"><b>前日</b>（T-2）<b>首板涨停</b>：主板 ≥ 9.8% / 创业板 ≥ 19.8%，T-3 不是涨停，且<b>非一字板</b>（盘中打开过）</span></li>
+      <li><span class="cond-k">大阳</span><span class="cond-v"><b>昨日</b>（T-1）<b>放量大阳线</b>：阳线（收&gt;开）、非涨停、成交量 ≥ 涨停日 1.5 倍（<b>不限涨幅</b>）</span></li>
+      <li><span class="cond-k">阴线</span><span class="cond-v"><b>今日</b>（T）<b>缩量阴线</b>：阴线（收&lt;开）、成交量 &lt; 昨日</span></li>
+      <li><span class="cond-k">筹码</span><span class="cond-v">最近 3 日筹码集中度<b>逐日递减</b>：今日 &lt; 昨日 &lt; 前日（涨停日）</span></li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>选择基准日期</h2>
+    <label>以该日（或之前最近交易日）收盘数据为基准，今日=该日</label>
+    <input type="date" id="asOf" value="">
+  </div>
+
+  <button class="btn" id="runBtn">开始筛选（后台运行）</button>
+  <div class="tip" id="tip">点击开始后可退出应用，筛选在后台继续，完成后通知栏提醒。</div>
+
+  <div class="card">
+    <h2>条件漏斗 <span class="tag" id="asOfTag"></span></h2>
+    <div class="funnel" id="funnelBody"><div class="empty">运行后显示每条条件的通过情况</div></div>
+  </div>
+
+  <div class="card">
+    <h2>命中 <span class="tag" id="hitCount">0 只</span></h2>
+    <div id="hitBody"><div class="empty">暂无结果</div></div>
+    <button class="btn secondary" id="refreshBtn">刷新结果</button>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const COND = [
+  ['股价', '股价 3~20'],
+  ['涨停', '前日首板·非一字'],
+  ['大阳', '昨日放量大阳'],
+  ['阴线', '今日缩量阴线'],
+  ['筹码', '集中度3日递减']
+];
+
+function initDate() {
+  const n = new Date();
+  const p = v => String(v).padStart(2, '0');
+  $('asOf').value = n.getFullYear() + '-' + p(n.getMonth() + 1) + '-' + p(n.getDate());
+}
+
+function stockCard(r) {
+  let tags = '';
+  if (r.limitDate) tags += '<span class="tag limit">涨停 ' + r.limitDate + ' +' + r.limitChgPct.toFixed(2) + '% · 实体 ' + r.limitBodyPct.toFixed(2) + '%</span>';
+  if (r.bigDate) tags += '<span class="tag big">大阳 ' + r.bigDate + ' +' + r.bigChgPct.toFixed(2) + '% · 量 ' + r.bigVolRatio.toFixed(2) + '倍</span>';
+  if (r.yinDate) tags += '<span class="tag yin">阴线 ' + r.yinDate + ' · 量 ' + r.yinVolRatio.toFixed(2) + '倍</span>';
+  tags += '<span class="tag scr">集中度 ' + r.scrD2.toFixed(2) + ' → ' + r.scrD1.toFixed(2) + ' → ' + r.scrToday.toFixed(2) + '</span>';
+  tags += '<span class="tag">流通 ' + r.nmcYi.toFixed(0) + '亿</span>';
+  const cls = r.chgPct >= 0 ? 'up' : 'down';
+  const sign = r.chgPct >= 0 ? '+' : '';
+  return '<div class="stock">' +
+    '<div class="s-head"><span class="s-code">' + r.code + '</span>' +
+    '<span class="s-name">' + r.name + '</span>' +
+    '<span class="s-chg ' + cls + '">' + sign + r.chgPct.toFixed(2) + '%</span></div>' +
+    '<div class="s-tags">' + tags + '</div></div>';
+}
+
+function renderFunnel(funnel) {
+  if (!funnel || !funnel.length) {
+    $('funnelBody').innerHTML = '<div class="empty">运行后显示每条条件的通过情况</div>';
+    return;
+  }
+  const base = funnel[0] || 1;
+  let html = '';
+  for (let i = 0; i < funnel.length; i++) {
+    const pct = (funnel[i] / base) * 100;
+    html += '<div class="f-line"><span class="f-name">' + COND[i][1] + '</span>' +
+      '<span class="f-bar"><i style="width:' + pct.toFixed(1) + '%"></i></span>' +
+      '<span class="f-num">' + funnel[i] + ' 只</span></div>';
+  }
+  $('funnelBody').innerHTML = html;
+}
+
+function renderResult(text) {
+  let root;
+  try { root = JSON.parse(text); } catch (e) { root = {}; }
+  const hits = root.hits || [];
+  const err = root.error || null;
+
+  $('asOfTag').textContent = root.asOf || '';
+  $('hitCount').textContent = hits.length + ' 只';
+
+  if (err) {
+    $('hitBody').innerHTML = '<div class="empty err">运行出错：' + err + '</div>';
+    return;
+  }
+  renderFunnel(root.funnel);
+
+  if (hits.length) {
+    $('hitBody').innerHTML = hits.map(stockCard).join('');
+  } else {
+    $('hitBody').innerHTML =
+      '<div class="empty">本次 0 只命中<br>五条条件同时成立的概率较低，属正常结果</div>';
+  }
+}
+
+function loadResult() {
+  try {
+    const text = NativeBridge.readResult();
+    if (text && text !== '{}') renderResult(text);
+  } catch (e) {
+    $('tip').innerHTML = '读取结果失败：' + (e && e.message ? e.message : e);
+  }
+}
+
+$('runBtn').addEventListener('click', function () {
+  const asOf = $('asOf').value;
+  if (!asOf) { alert('请选择基准日期'); return; }
+  try {
+    NativeBridge.startScreen(asOf);
+    $('tip').innerHTML = '已在后台开始筛选。可退出应用，完成后通知栏提醒。';
+  } catch (e) {
+    $('tip').innerHTML = '启动失败：' + (e && e.message ? e.message : e);
+  }
+});
+
+$('refreshBtn').addEventListener('click', loadResult);
+window.addEventListener('DOMContentLoaded', function () { initDate(); loadResult(); });
+</script>
+</body>
+</html>
