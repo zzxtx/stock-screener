@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-沪深主板「首板涨停 → 放量大阳 → 缩量阴线 → 筹码逐日收敛」选股脚本
+沪深主板「首板涨停 → 放量阳线 → 缩量阴线 → 筹码逐日收敛」选股脚本
 （数据源：新浪财经公开接口，仅用 Python 标准库，零第三方依赖）
 
 筛选条件（全部满足才算命中）：
@@ -9,13 +9,13 @@
   1. 股价：3 元 < 收盘价 < 20 元（按基准日收盘价）
   2. 涨停：前日（T-2）首板涨停 —— 主板涨幅 ≥ 9.8% / 创业板 ≥ 19.8%，
      T-3 不是涨停（首板），且非一字板（T-2 盘中打开过）
-  3. 大阳：昨日（T-1）放量大阳线 —— 阳线（收 > 开）、涨幅 0 < 涨幅 ≤ 5%、非涨停、
-     成交量 ≥ 涨停日的 1.5 倍
+  3. 阳线：昨日（T-1）放量阳线 —— 阳线（收 > 开）、非涨停（不限制涨幅）、
+     成交量 ≥ 涨停日成交量（1.0 倍）
   4. 阴线：今日（T）缩量阴线 —— 阴线（收 < 开）、成交量 < 昨日
   5. 筹码：最近 3 个交易日筹码集中度逐日递减 —— 今日 < 昨日 < 前日（涨停日）
 
 其中 T 为基准日（最新交易日），三根 K 线相邻：
-    T-2 首板涨停 → T-1 放量大阳 → T 缩量阴线（收盘后跑本程序）
+    T-2 首板涨停 → T-1 放量阳线 → T 缩量阴线（收盘后跑本程序）
 
 筹码集中度采用通达信 CYQ 口径：
     集中度 = (P95 - P5) / (P95 + P5) × 100
@@ -56,11 +56,9 @@ FIRST_BOARD = True        # 涨停日 T-2 的前一交易日 T-3 不能再是涨
 NOT_YIZI_BAN = True       # True=剔除一字板（T-2 不能开盘即封死、全天不打开）
 YIZI_TOL_PCT = 0.2        # 最低价比收盘价低不足这个百分比 → 视为一字板
 
-# --- 条件 3：昨日（T-1）放量大阳线 ---
-BIG_YANG_MIN_PCT = 0.0    # 涨幅下限（不含）：涨幅必须 > 0，排除低开高走收跌的假阳线
-BIG_YANG_MAX_PCT = 0.05   # 涨幅上限（含）：涨幅 <= 5%
-BIG_YANG_VOL_RATIO = 1.5  # 量能下限：昨日成交量 >= 涨停日成交量 × 1.5
-BIG_YANG_NOT_LIMIT_UP = True   # 昨日不能是涨停（避免连板混入；涨幅上限 5% 时已自动满足）
+# --- 条件 3：昨日（T-1）放量阳线 ---
+BIG_YANG_VOL_RATIO = 1.0  # 量能下限：昨日成交量 >= 涨停日成交量 × 1.0（不要求放大到 1.5 倍）
+BIG_YANG_NOT_LIMIT_UP = True   # 昨日不能是涨停（涨停不算阳线）
 
 # --- 条件 4：今日（T）缩量阴线 ---
 YIN_REQUIRE_SHRINK = True      # 要求今日成交量 < 昨日
@@ -100,7 +98,7 @@ KLINE_HEADERS = {"User-Agent": UA}
 CONDITIONS = [
     ("股价", "3 元 < 股价 < 20 元"),
     ("涨停", "前日首板涨停·非一字板"),
-    ("大阳", "昨日放量大阳(涨幅≤5%)"),
+    ("阳线", "昨日放量阳线(量≥涨停日)"),
     ("阴线", "今日缩量阴线"),
     ("筹码", "集中度连续 3 日递减"),
 ]
@@ -288,15 +286,14 @@ def check_first_board_limit_up(bars, thr=LIMIT_UP_PCT):
     return t
 
 
-# ================== 条件 3：昨日放量大阳线 ==================
+# ================== 条件 3：昨日放量阳线 ==================
 
 def check_big_yang(bars, thr=LIMIT_UP_PCT):
     """
-    昨日（T-1）放量大阳线：
-      · 阳线：收盘 > 开盘
-      · 涨幅：BIG_YANG_MIN_PCT < 涨幅 <= BIG_YANG_MAX_PCT（默认 0 < 涨幅 <= 5%）
+    昨日（T-1）放量阳线：
+      · 阳线：收盘 > 开盘（不限制涨幅；低开高走但收跌的假阳线同样算阳线）
       · 非涨停：BIG_YANG_NOT_LIMIT_UP 开启时，昨日涨幅 < 该板块涨停阈值
-      · 放量：昨日成交量 >= T-2 成交量 × BIG_YANG_VOL_RATIO
+      · 放量：昨日成交量 >= T-2 成交量 × BIG_YANG_VOL_RATIO（默认 1.0 倍）
     返回明细 dict（含 ok 字段），数据不足返回 None。
     """
     n = len(bars)
@@ -311,12 +308,8 @@ def check_big_yang(bars, thr=LIMIT_UP_PCT):
     ok = True
     if b["close"] <= b["open"]:
         ok = False                                   # 不是阳线
-    if chg <= BIG_YANG_MIN_PCT + EPS:
-        ok = False                                   # 涨幅不为正（假阳线）
-    if chg > BIG_YANG_MAX_PCT + EPS:
-        ok = False                                   # 涨幅超过 5%
     if BIG_YANG_NOT_LIMIT_UP and chg >= thr:
-        ok = False                                   # 昨日涨停，不算大阳线
+        ok = False                                   # 昨日涨停，不算阳线
     if vol_ratio + EPS < BIG_YANG_VOL_RATIO:
         ok = False                                   # 量能不足
     return {
@@ -566,7 +559,7 @@ def evaluate(c, as_of, stats, lock):
     t = check_first_board_limit_up(bars, thr)
     ok_limit = t is not None
 
-    # ---- 条件 3：昨日放量大阳线 ----
+    # ---- 条件 3：昨日放量阳线 ----
     big = check_big_yang(bars, thr)
     ok_big = bool(big and big["ok"])
 
@@ -581,7 +574,7 @@ def evaluate(c, as_of, stats, lock):
     flags = {
         "股价": ok_price,
         "涨停": ok_limit,
-        "大阳": ok_big,
+        "阳线": ok_big,
         "阴线": ok_yin,
         "筹码": ok_chip,
     }
@@ -635,8 +628,8 @@ CSV_FIELDS = [
     ("close", "收盘价"), ("chg_pct", "当日涨幅%"), ("nmc_yi", "流通市值(亿)"),
     ("limit_date", "涨停日"), ("limit_chg_pct", "涨停日涨幅%"),
     ("limit_body_pct", "涨停日实体%(低/收)"),
-    ("big_date", "大阳日"), ("big_chg_pct", "大阳日涨幅%"),
-    ("big_vol_ratio", "大阳日量/涨停日量"),
+    ("big_date", "阳线日"), ("big_chg_pct", "阳线涨幅%"),
+    ("big_vol_ratio", "阳线量/涨停日量"),
     ("yin_date", "阴线日"), ("yin_vol_ratio", "今日量/昨日量"),
     ("scr_d2", "涨停日集中度"), ("scr_d1", "昨日集中度"),
     ("scr_today", "今日集中度"), ("scr_delta", "集中度变化(今-昨)"),
@@ -705,7 +698,7 @@ def ask_date():
 
 
 def main():
-    ap = argparse.ArgumentParser(description="首板涨停 → 放量大阳 → 缩量阴线 → 筹码逐日收敛 选股")
+    ap = argparse.ArgumentParser(description="首板涨停 → 放量阳线 → 缩量阴线 → 筹码逐日收敛 选股")
     ap.add_argument("date", nargs="?", help="基准日期 YYYY-MM-DD，缺省为最近交易日")
     ap.add_argument("--workers", type=int, default=DEFAULT_WORKERS)
     ap.add_argument("--limit", type=int, default=0, help="仅测试前 N 只")
@@ -775,7 +768,7 @@ def main():
     if hits:
         print("命中 %d 只（五条条件全部满足）：" % len(hits))
         for r in hits:
-            print("  %s %-6s 收 %.2f 涨 %+.2f%% | 涨停 %s(+%.2f%%) | 大阳 %s(+%.2f%%,量 %.2f倍) "
+            print("  %s %-6s 收 %.2f 涨 %+.2f%% | 涨停 %s(+%.2f%%) | 阳线 %s(%+.2f%%,量 %.2f倍) "
                   "| 阴线 量 %.2f倍 | 集中度 %s → %s → %s"
                   % (r["code"], r["name"], r["close"], r["chg_pct"],
                      r["limit_date"], r["limit_chg_pct"], r["big_date"],

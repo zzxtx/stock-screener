@@ -9,15 +9,15 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * 沪深主板「首板涨停 → 放量大阳 → 缩量阴线 → 筹码逐日收敛」筛选逻辑。
+ * 沪深主板「首板涨停 → 放量阳线 → 缩量阴线 → 筹码逐日收敛」筛选逻辑。
  *
  * 五条信号条件（同时满足才算命中），T 为基准日（最新交易日）：
  *   0 市场：沪深主板（沪 600/601/603/605，深 000/001/002）+ 创业板（300/301），剔除 ST
  *   1 股价：3 元 < 收盘价 < 20 元
  *   2 涨停：前日（T-2）首板涨停 —— 主板 >= 9.8% / 创业板 >= 19.8%，T-3 不是涨停，
  *     且非一字板（盘中打开过）
- *   3 大阳：昨日（T-1）放量大阳线 —— 阳线（收>开）、涨幅 0 < 涨幅 <= 5%、非涨停、
- *     量 >= 涨停日 1.5 倍
+ *   3 阳线：昨日（T-1）放量阳线 —— 阳线（收>开）、非涨停（不限涨幅）、
+ *     量 >= 涨停日成交量（1.0 倍）
  *   4 阴线：今日（T）缩量阴线 —— 阴线（收<开）、成交量 < 昨日
  *   5 筹码：最近 3 个交易日筹码集中度逐日递减 —— 今日 < 昨日 < 前日（涨停日）
  *
@@ -37,13 +37,9 @@ object StockScreen {
     const val NOT_YIZI_BAN = true
     /** 最低价与收盘价的落差小于这个百分比 → 判为一字板 */
     const val YIZI_TOL_PCT = 0.2
-    /** 昨日大阳线涨幅下限（不含）：涨幅必须 > 0，排除低开高走收跌的假阳线 */
-    const val BIG_YANG_MIN_PCT = 0.0
-    /** 昨日大阳线涨幅上限（含）：涨幅 <= 5% */
-    const val BIG_YANG_MAX_PCT = 0.05
-    /** 昨日量能下限：昨日成交量 >= 涨停日成交量 × 1.5 */
-    const val BIG_YANG_VOL_RATIO = 1.5
-    /** 昨日不能是涨停（避免连板混入） */
+    /** 昨日量能下限：昨日成交量 >= 涨停日成交量 × 1.0（不要求放大到 1.5 倍） */
+    const val BIG_YANG_VOL_RATIO = 1.0
+    /** 昨日不能是涨停（涨停不算阳线） */
     const val BIG_YANG_NOT_LIMIT_UP = true
     /** 要求今日缩量 */
     const val YIN_REQUIRE_SHRINK = true
@@ -63,7 +59,7 @@ object StockScreen {
     private val SZ_MAIN = listOf("000", "001", "002")
     private val CYB_MAIN = listOf("300", "301")
     private val EXCLUDE_NAME = listOf("ST", "退")
-    private val COND_NAMES = listOf("股价", "涨停", "大阳", "阴线", "筹码")
+    private val COND_NAMES = listOf("股价", "涨停", "阳线", "阴线", "筹码")
 
     private const val KLINE_URL = "https://quotes.sina.cn/cn/api/json_v2.php/CN_MarketData.getKLineData"
     private const val LIST_URL = "https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/Market_Center.getHQNodeData"
@@ -194,7 +190,7 @@ object StockScreen {
         val t = firstBoardLimitUpIndex(bars, thr)
         val okLimit = t >= 0
 
-        // 3 昨日放量大阳线
+        // 3 昨日放量阳线
         val big = checkBigYang(bars, thr)
         val okBig = big != null && big.ok
 
@@ -282,7 +278,7 @@ object StockScreen {
         return t
     }
 
-    // ===== 条件 3：昨日（T-1）放量大阳线 =====
+    // ===== 条件 3：昨日（T-1）放量阳线 =====
 
     private fun checkBigYang(bars: List<Bar>, thr: Double): BigInfo? {
         val n = bars.size
@@ -295,9 +291,7 @@ object StockScreen {
         val volRatio = b.volume / prev.volume
         var ok = true
         if (b.close <= b.open) ok = false                                   // 不是阳线
-        if (chg <= BIG_YANG_MIN_PCT + EPS) ok = false                       // 涨幅不为正（假阳线）
-        if (chg > BIG_YANG_MAX_PCT + EPS) ok = false                        // 涨幅超过 5%
-        if (BIG_YANG_NOT_LIMIT_UP && chg >= thr) ok = false                 // 昨日涨停不算大阳线
+        if (BIG_YANG_NOT_LIMIT_UP && chg >= thr) ok = false                 // 昨日涨停不算阳线
         if (volRatio + EPS < BIG_YANG_VOL_RATIO) ok = false                 // 量能不足
         return BigInfo(ok, b.day, chg * 100.0, volRatio)
     }

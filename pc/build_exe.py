@@ -6,7 +6,7 @@ import os
 import PyInstaller.__main__ as pm
 
 ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
-name = "首板大阳缩量阴选股_%s" % ts
+name = "首板放量选股_%s" % ts
 home = os.path.expanduser("~")
 desktop = os.path.join(home, "Desktop")
 if not os.path.isdir(desktop):

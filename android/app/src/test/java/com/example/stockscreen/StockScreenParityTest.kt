@@ -90,11 +90,11 @@ class StockScreenParityTest {
             num("scrP5", "scr_p5", row.scrP5)
             num("scrP95", "scr_p95", row.scrP95)
 
-            // 命中用例必须两端一致：新口径下 6 例（主板 + 创业板，含 12-04 两只 20% 涨停创业板）
+            // 命中用例必须两端一致：放量阳线口径下 8 例（主板 + 创业板，含 12-04 两只 20% 涨停创业板）
             if (exp.getInt("score") == 5) {
                 checked++
             }
         }
-        assertEquals("hit cases in fixture", 6, checked)
+        assertEquals("hit cases in fixture", 8, checked)
     }
 }

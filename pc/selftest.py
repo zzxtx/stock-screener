@@ -7,7 +7,7 @@
 
 构造的正样本形态（最后三根 K 线）：
   T-2 首板涨停（10.00 → 11.00，最低 9.95，非一字板）
-  T-1 放量大阳（11.00 → 11.44，+4%，量 = 涨停日 1.6 倍；涨幅在 0 < 涨幅 ≤ 5% 内）
+  T-1 放量阳线（11.00 → 11.44，+4%，量 = 涨停日 1.6 倍；只要求收 > 开、非涨停）
   T   缩量阴线（高开 11.72 → 收 11.50，量 = 昨日 0.55 倍）
   前面是 140 天 10 元附近的横盘，保证 T-3 不是涨停（首板）。
   浮动股本取得很小，换手率被截断到 0.95，筹码分布 ≈ 当日三角形，
@@ -61,7 +61,7 @@ def build(flat=140, base=10.0, vol_base=4e7,
         add(pc * 1.01, lc, pc * 0.995, lc, vol_base * 1.5)
     lv = vol_base * 1.5
 
-    # ---- T-1 放量大阳 ----
+    # ---- T-1 放量阳线 ----
     bc = lc * (1.0 + big_chg)
     if gap_down_yang:
         # 低开高走但收跌：收 > 开（阳线），但收盘低于涨停日收盘（涨幅为负，假阳线）
@@ -125,7 +125,7 @@ def main():
     check("score == %d" % total, r is not None and r["score"] == total,
           "" if r is None else "score=%d 未满足=%s" % (r["score"], r["missing"] or "无"))
     if r:
-        print("      收 %.2f 涨 %+.2f%% | 涨停 %s(+%.2f%%) | 大阳 %s(+%.2f%%,量 %.2f倍) "
+        print("      收 %.2f 涨 %+.2f%% | 涨停 %s(+%.2f%%) | 阳线 %s(+%.2f%%,量 %.2f倍) "
               "| 阴线 量 %.2f倍 | 集中度 %s → %s → %s"
               % (r["close"], r["chg_pct"], r["limit_date"], r["limit_chg_pct"],
                  r["big_date"], r["big_chg_pct"], r["big_vol_ratio"],
@@ -158,13 +158,13 @@ def main():
           "" if rr is None else "涨停日实体 %s%%" % rr["limit_body_pct"])
     S.NOT_YIZI_BAN = True
     rr = run_case(build(lu_pct=0.10, big_chg=0.10))
-    check("昨日涨停不算大阳（非涨停口径）", rr is not None and not rr["flags"]["大阳"],
+    check("昨日涨停不算阳线（非涨停口径）", rr is not None and not rr["flags"]["阳线"],
           "" if rr is None else "昨日涨幅 %s%%" % rr["big_chg_pct"])
 
     print("== 3b. 创业板（300/301，20% 口径） ==")
     rr = run_case(build(lu_pct=0.20, big_chg=0.049), code="300001")
-    check("创业板 20% 涨停 + 4.9% 大阳 通过", rr is not None and rr["flags"]["涨停"] and rr["flags"]["大阳"],
-          "" if rr is None else "涨停 %s%% 大阳 %s%%" % (rr["limit_chg_pct"], rr["big_chg_pct"]))
+    check("创业板 20% 涨停 + 4.9% 阳线 通过", rr is not None and rr["flags"]["涨停"] and rr["flags"]["阳线"],
+          "" if rr is None else "涨停 %s%% 阳线 %s%%" % (rr["limit_chg_pct"], rr["big_chg_pct"]))
     rr = run_case(build(lu_pct=0.12, big_chg=0.06), code="300001")
     check("创业板前日 12% 不算涨停 淘汰", rr is not None and not rr["flags"]["涨停"],
           "" if rr is None else "涨停日涨幅 %s%%" % (rr["limit_chg_pct"] or "-"))
@@ -172,10 +172,10 @@ def main():
     check("创业板前日 10% 不算涨停 淘汰", rr is not None and not rr["flags"]["涨停"],
           "（不能套用主板 9.8% 口径）")
     rr = run_case(build(lu_pct=0.20, big_chg=0.20), code="300001")
-    check("创业板昨日 20% 涨停不算大阳 淘汰", rr is not None and not rr["flags"]["大阳"],
+    check("创业板昨日 20% 涨停不算阳线 淘汰", rr is not None and not rr["flags"]["阳线"],
           "" if rr is None else "昨日涨幅 %s%%" % rr["big_chg_pct"])
-    rr = run_case(build(lu_pct=0.10, big_chg=0.12))
-    check("主板昨日 12% 超过 5% 上限 淘汰大阳", rr is not None and not rr["flags"]["大阳"],
+    rr = run_case(build(lu_pct=0.10, big_chg=0.08))
+    check("主板昨日 8% 通过（已取消 5% 涨幅上限）", rr is not None and rr["flags"]["阳线"],
           "" if rr is None else "昨日涨幅 %s%%" % rr["big_chg_pct"])
     rr = run_case(build(lu_pct=0.20, big_chg=0.06), code="301001")
     check("创业板 301 开头同样识别", rr is not None and rr["flags"]["涨停"],
@@ -186,30 +186,27 @@ def main():
           and not S.is_target_board("688001") and not S.is_target_board("830001"),
           "")
 
-    print("== 4. 大阳条件（昨日放量大阳线，0 < 涨幅 ≤ 5%） ==")
+    print("== 4. 阳线条件（昨日放量阳线，收>开 + 非涨停 + 量≥涨停日） ==")
     rr = run_case(build(big_chg=0.04))
-    check("涨幅 4% 通过", rr is not None and rr["flags"]["大阳"],
+    check("涨幅 4% 通过", rr is not None and rr["flags"]["阳线"],
           "" if rr is None else "涨幅 %s%% 量比 %s" % (rr["big_chg_pct"], rr["big_vol_ratio"]))
     rr = run_case(build(big_chg=0.005))
-    check("涨幅 0.5% 通过（下限不含 0，只要涨幅为正）", rr is not None and rr["flags"]["大阳"],
+    check("涨幅 0.5% 通过", rr is not None and rr["flags"]["阳线"],
           "" if rr is None else "涨幅 %s%%" % rr["big_chg_pct"])
-    rr = run_case(build(big_chg=0.05))
-    check("涨幅 5.0% 通过（上限含边界）", rr is not None and rr["flags"]["大阳"],
-          "" if rr is None else "涨幅 %s%%" % rr["big_chg_pct"])
-    rr = run_case(build(big_chg=0.055))
-    check("涨幅 5.5% 淘汰（超过 5% 上限）", rr is not None and not rr["flags"]["大阳"],
+    rr = run_case(build(big_chg=0.08))
+    check("涨幅 8% 通过（已取消 5% 上限，非涨停即可）", rr is not None and rr["flags"]["阳线"],
           "" if rr is None else "涨幅 %s%%" % rr["big_chg_pct"])
     rr = run_case(build(gap_down_yang=True))
-    check("低开高走但收跌（假阳线，涨幅为负）淘汰", rr is not None and not rr["flags"]["大阳"],
+    check("低开高走但收跌（假阳线，涨幅为负）通过（只要求收>开）", rr is not None and rr["flags"]["阳线"],
           "" if rr is None else "涨幅 %s%%" % rr["big_chg_pct"])
-    rr = run_case(build(big_vol_mult=1.4))
-    check("量 1.4 倍 淘汰", rr is not None and not rr["flags"]["大阳"],
+    rr = run_case(build(big_vol_mult=0.9))
+    check("量 0.9 倍 淘汰", rr is not None and not rr["flags"]["阳线"],
           "" if rr is None else "量比 %s" % rr["big_vol_ratio"])
-    rr = run_case(build(big_vol_mult=1.5))
-    check("量 1.5 倍 通过", rr is not None and rr["flags"]["大阳"],
+    rr = run_case(build(big_vol_mult=1.0))
+    check("量 1.0 倍 通过（≥ 涨停日成交量）", rr is not None and rr["flags"]["阳线"],
           "" if rr is None else "量比 %s" % rr["big_vol_ratio"])
     rr = run_case(build(big_fake_yang=True))
-    check("高开低走（收<开）不算阳线 淘汰", rr is not None and not rr["flags"]["大阳"],
+    check("高开低走（收<开）不算阳线 淘汰", rr is not None and not rr["flags"]["阳线"],
           "" if rr is None else "涨幅 %s%%" % rr["big_chg_pct"])
 
     print("== 5. 阴线条件（今日缩量阴线） ==")

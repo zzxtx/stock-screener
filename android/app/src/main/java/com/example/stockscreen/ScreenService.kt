@@ -86,7 +86,7 @@ class ScreenService : Service() {
     private fun startForegroundCompat() {
         val notif = NotificationCompat.Builder(this, CHANNEL_PROGRESS)
             .setSmallIcon(android.R.drawable.stat_notify_sync)
-            .setContentTitle("首板大阳选股")
+            .setContentTitle("首板放量选股")
             .setContentText("正在准备…")
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -103,7 +103,7 @@ class ScreenService : Service() {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val b = NotificationCompat.Builder(this, CHANNEL_PROGRESS)
             .setSmallIcon(android.R.drawable.stat_notify_sync)
-            .setContentTitle("首板大阳选股")
+            .setContentTitle("首板放量选股")
             .setContentText(state)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
