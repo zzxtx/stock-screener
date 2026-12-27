@@ -267,7 +267,7 @@ python selftest.py
 双击 `build_pc.bat`，或在 `pc/` 下执行 `python build_exe.py`。
 单文件 exe 输出到桌面，文件名形如 `首板放量选股_20261227_193000.exe`。
 
-本机已用 Anaconda 自带的 PyInstaller 6.20 实际打包并验证：`release/首板放量选股_20261227_193432.exe`
+本机已用 Anaconda 自带的 PyInstaller 6.20 实际打包并验证：`release/首板放量选股_20261227_202115.exe`
 （约 10 MB），`--limit 20` 冒烟跑通，全量跑 2026-12-15 输出与 Python 版逐字节一致。打包后 `__file__` 指向临时解包目录，
 所以 `default_out_dir()` 对 frozen 状态改用 `sys.executable` 所在目录，
 exe 的结果写到 **exe 同级的 `output/`**（不再落到临时目录）。
@@ -300,7 +300,7 @@ SDK `C:\Users\q'we\AppData\Local\Android\Sdk`、Gradle `C:\Users\q'we\gradle-8.7
 `namespace` 与 Kotlin 包路径保持 `com.example.stockscreen` 不变。
 
 **特点**：
-- 筛选跑在前台 Service，点开始后可退出应用，完成后通知栏提醒；
+- 筛选跑在前台 Service，点开始后可退出应用，完成后通知栏提醒；**界面每 1.5 秒轮询结果文件，回到前台也会立即刷新，筛选完成自动显示命中列表（无需重跑或手动刷新）**；
 - 4 线程并发，全量约 4~6 分钟（手机 CPU 上筹码迭代是主要耗时）；
 - 界面原生 WebView，条件漏斗、命中列表（涨停 / 阳线 / 阴线 / 集中度三日变化标签）与 PC 版一致。
 

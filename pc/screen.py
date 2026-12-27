@@ -779,7 +779,17 @@ def main():
 
     print("\n用时 %.0fs" % (time.time() - t0))
     print("结果文件：%s" % hit_path)
+    pause_if_double_clicked(args)
     return 0
+
+
+def pause_if_double_clicked(args):
+    """双击 exe 运行时（没有命令行日期参数）结束后暂停，避免窗口闪退看不到结果。"""
+    if getattr(sys, "frozen", False) and not args.date:
+        try:
+            input("\n按回车键退出…")
+        except EOFError:
+            pass
 
 
 if __name__ == "__main__":

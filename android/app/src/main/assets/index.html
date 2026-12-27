@@ -156,12 +156,27 @@ function renderResult(text) {
   }
 }
 
-function loadResult() {
+let lastResultText = null;
+let running = false;
+
+function loadResult(force) {
+  let text;
   try {
-    const text = NativeBridge.readResult();
-    if (text && text !== '{}') renderResult(text);
+    text = NativeBridge.readResult();
   } catch (e) {
     $('tip').innerHTML = '读取结果失败：' + (e && e.message ? e.message : e);
+    return;
+  }
+  if (!text || text === '{}') return;
+  if (!force && text === lastResultText) return;
+  let root;
+  try { root = JSON.parse(text); } catch (e) { return; }   // 文件可能正在写入，下次轮询再读
+  if (!root || !root.hits) return;
+  lastResultText = text;
+  renderResult(text);
+  if (running) {
+    running = false;
+    $('tip').textContent = '筛选完成，已显示最新结果。';
   }
 }
 
@@ -169,15 +184,31 @@ $('runBtn').addEventListener('click', function () {
   const asOf = $('asOf').value;
   if (!asOf) { alert('请选择基准日期'); return; }
   try {
+    NativeBridge.clearResult();
+    lastResultText = null;
+    running = true;
+    $('asOfTag').textContent = asOf;
+    $('hitCount').textContent = '…';
+    $('funnelBody').innerHTML = '<div class="empty">后台筛选中，完成后自动显示结果…</div>';
+    $('hitBody').innerHTML = '<div class="empty">后台筛选中，请稍候…</div>';
     NativeBridge.startScreen(asOf);
-    $('tip').innerHTML = '已在后台开始筛选。可退出应用，完成后通知栏提醒。';
+    $('tip').innerHTML = '已在后台开始筛选。可退出应用，完成后自动显示结果并通知。';
   } catch (e) {
+    running = false;
     $('tip').innerHTML = '启动失败：' + (e && e.message ? e.message : e);
   }
 });
 
-$('refreshBtn').addEventListener('click', loadResult);
-window.addEventListener('DOMContentLoaded', function () { initDate(); loadResult(); });
+$('refreshBtn').addEventListener('click', function () { loadResult(true); });
+window.__refresh = function () { loadResult(false); };
+document.addEventListener('visibilitychange', function () {
+  if (!document.hidden) loadResult(false);
+});
+window.addEventListener('DOMContentLoaded', function () {
+  initDate();
+  loadResult(false);
+  setInterval(function () { loadResult(false); }, 1500);   // 后台服务完成后自动刷新结果
+});
 </script>
 </body>
 </html>

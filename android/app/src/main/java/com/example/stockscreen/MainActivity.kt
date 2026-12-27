@@ -41,6 +41,13 @@ class MainActivity : AppCompatActivity() {
         setContentView(webView)
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (::webView.isInitialized) {
+            webView.evaluateJavascript("window.__refresh && window.__refresh();", null)
+        }
+    }
+
     private fun startScreenService(asOf: String) {
         val intent = Intent(this, ScreenService::class.java)
         intent.putExtra(ScreenService.EXTRA_AS_OF, asOf)
